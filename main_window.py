@@ -7,7 +7,8 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QTabWidget, QGroupBox, QLabel, QPushButton, QTextEdit,
     QLineEdit, QCheckBox, QSpinBox, QComboBox, QFormLayout,
-    QScrollArea, QFrame, QMessageBox, QProgressBar, QSplitter
+    QScrollArea, QFrame, QMessageBox, QProgressBar, QSplitter,
+    QFileDialog
 )
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QObject, QThread
 from PyQt5.QtGui import QFont, QColor, QPalette
@@ -423,6 +424,8 @@ class MainWindow(QMainWindow):
         self.push_test_path_edit = QLineEdit()
         self.push_test_path_edit.setPlaceholderText("选择一个有写入权限的本地Git仓库")
         push_repo_layout.addWidget(self.push_test_path_edit)
+        self.browse_repo_btn = QPushButton("浏览...")
+        push_repo_layout.addWidget(self.browse_repo_btn)
         push_test_layout.addLayout(push_repo_layout)
 
         push_buttons_layout = QHBoxLayout()
@@ -531,7 +534,7 @@ class MainWindow(QMainWindow):
         self.auto_check_interval_spin = QSpinBox()
         self.auto_check_interval_spin.setRange(5, 300)
         self.auto_check_interval_spin.setValue(self.config.auto_check_interval if self.config.auto_check_interval > 0 else 30)
-        self.auto_check_interval_spin.setSuffix(" 秒")
+        self.auto_check_interval_spin.setSuffix(" seconds")
         interval_layout.addWidget(self.auto_check_interval_spin)
         interval_layout.addStretch()
         general_layout.addRow("自动检测间隔:", interval_layout)
@@ -588,6 +591,7 @@ class MainWindow(QMainWindow):
         self.check_git_btn.clicked.connect(self.check_git_installation)
         self.test_clone_btn.clicked.connect(self.test_clone)
         self.test_push_btn.clicked.connect(self.test_push)
+        self.browse_repo_btn.clicked.connect(self.browse_repo_folder)
 
         self.run_diagnosis_btn.clicked.connect(self.run_diagnosis)
 
@@ -814,6 +818,23 @@ class MainWindow(QMainWindow):
         import threading
         threading.Thread(target=test, daemon=True).start()
 
+    def browse_repo_folder(self):
+        folder = QFileDialog.getExistingDirectory(
+            self,
+            "选择本地Git仓库",
+            "",
+            QFileDialog.ShowDirsOnly | QFileDialog.DontResolveSymlinks
+        )
+        if folder:
+            self.push_test_path_edit.setText(folder)
+            self.log_git(f"已选择仓库路径: {folder}")
+
+    def is_valid_git_repo(self, path: str) -> bool:
+        if not path or not os.path.exists(path):
+            return False
+        git_dir = os.path.join(path, '.git')
+        return os.path.isdir(git_dir)
+
     def test_push(self):
         repo_path = self.push_test_path_edit.text().strip()
         if not repo_path:
@@ -822,6 +843,16 @@ class MainWindow(QMainWindow):
 
         if not os.path.exists(repo_path):
             QMessageBox.warning(self, "警告", "仓库路径不存在")
+            return
+
+        if not self.is_valid_git_repo(repo_path):
+            QMessageBox.warning(
+                self,
+                "警告",
+                f"所选路径不是有效的Git仓库:\n{repo_path}\n\n"
+                "请确保路径指向包含 .git 文件夹的Git仓库根目录。"
+            )
+            self.log_git(f"无效的Git仓库: {repo_path} (未找到 .git 目录)")
             return
 
         self.log_git(f"开始 Push 测试: {repo_path}")

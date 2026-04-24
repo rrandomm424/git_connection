@@ -531,11 +531,13 @@ class MainWindow(QMainWindow):
         general_layout.addRow(self.auto_check_check)
 
         interval_layout = QHBoxLayout()
-        self.auto_check_interval_spin = QSpinBox()
-        self.auto_check_interval_spin.setRange(5, 300)
-        self.auto_check_interval_spin.setValue(self.config.auto_check_interval if self.config.auto_check_interval > 0 else 30)
-        self.auto_check_interval_spin.setSuffix(" seconds")
-        interval_layout.addWidget(self.auto_check_interval_spin)
+        self.auto_check_interval_edit = QLineEdit()
+        self.auto_check_interval_edit.setMaximumWidth(100)
+        default_value = self.config.auto_check_interval if self.config.auto_check_interval > 0 else 30
+        self.auto_check_interval_edit.setText(str(default_value))
+        self.auto_check_interval_edit.setPlaceholderText("秒")
+        interval_layout.addWidget(self.auto_check_interval_edit)
+        interval_layout.addWidget(QLabel("秒"))
         interval_layout.addStretch()
         general_layout.addRow("自动检测间隔:", interval_layout)
 
@@ -1091,7 +1093,22 @@ class MainWindow(QMainWindow):
 
     def save_settings(self):
         auto_check = self.auto_check_check.isChecked()
-        interval = self.auto_check_interval_spin.value() if auto_check else 0
+
+        interval_text = self.auto_check_interval_edit.text().strip()
+        interval = 0
+
+        if auto_check:
+            try:
+                interval = int(interval_text)
+                if interval < 5:
+                    QMessageBox.warning(self, "警告", "自动检测间隔不能小于5秒")
+                    return
+                if interval > 300:
+                    QMessageBox.warning(self, "警告", "自动检测间隔不能大于300秒")
+                    return
+            except ValueError:
+                QMessageBox.warning(self, "警告", "请输入有效的数字作为自动检测间隔")
+                return
 
         self.config_manager.update_config(
             auto_check_interval=interval,
@@ -1127,7 +1144,8 @@ class MainWindow(QMainWindow):
             self.config = self.config_manager.config
 
             self.auto_check_check.setChecked(self.config.auto_check_interval > 0)
-            self.auto_check_interval_spin.setValue(self.config.auto_check_interval if self.config.auto_check_interval > 0 else 30)
+            default_value = self.config.auto_check_interval if self.config.auto_check_interval > 0 else 30
+            self.auto_check_interval_edit.setText(str(default_value))
 
             self.github_url_edit.setText(self.config.github_check_url)
             self.github_api_url_edit.setText(self.config.github_api_url)
